@@ -240,23 +240,36 @@ class LightingController(private val app: Application) {
         scope.launch { report { repository.color(rgb) } }
         action { device, _ ->
             ble.write(colorPacket(rgb))
-            repository.forDevice(device.address, Keys.submittedRgb, rgb)
+            repository.submitRgb(device.address, rgb)
         }
+    }
+
+    fun setWhiteTemperature(warm: Int) = action { device, _ ->
+        submitWhiteTemperature(device, warm)
+    }
+
+    private suspend fun submitWhiteTemperature(device: Device, warm: Int) {
+        ble.write(Protocol.colorTemperature(warm))
+        repository.setWhiteTemperature(device.address, warm)
     }
 
     fun applyPreset(preset: LightingPreset) {
         _brightnessDraft.value = preset.brightness
         scope.launch {
             report {
-                repository.color(preset.rgb)
+                if (preset.warmPercent == null) repository.color(preset.rgb)
                 repository.set(Keys.brightness, preset.brightness)
             }
         }
         // The latest preset supersedes pending slider values. Subsequent slider input still wins.
         latestBrightness = null
         action { device, generation ->
-            ble.write(colorPacket(preset.rgb))
-            repository.forDevice(device.address, Keys.submittedRgb, preset.rgb)
+            if (preset.warmPercent != null) {
+                submitWhiteTemperature(device, preset.warmPercent)
+            } else {
+                ble.write(colorPacket(preset.rgb))
+                repository.submitRgb(device.address, preset.rgb)
+            }
             delay(settings.value.interval.toLong())
             requireCurrent(device, generation)
             ble.write(Protocol.brightness(preset.brightness))
@@ -273,10 +286,10 @@ class LightingController(private val app: Application) {
 
     fun saveFavorite() {
         val s = settings.value
-        val name = "#%06X".format(s.rgb)
+        val name = s.warmPercent?.let { "White · $it% warm" } ?: "#%06X".format(s.rgb)
         scope.launch {
             report {
-                repository.saveFavorites((s.favorites.filterNot { it.name == name } + Favorite(name, s.rgb)).takeLast(14))
+                repository.saveFavorites((s.favorites.filterNot { it.name == name } + Favorite(name, s.rgb, s.warmPercent)).takeLast(14))
             }
         }
     }
@@ -288,7 +301,7 @@ class LightingController(private val app: Application) {
         scope.launch {
             report {
                 repository.savePresets((s.presets.filterNot { it.name == cleaned } +
-                    LightingPreset(cleaned, s.rgb, brightness.value)).takeLast(20))
+                    LightingPreset(cleaned, s.rgb, brightness.value, s.warmPercent)).takeLast(20))
             }
         }
     }
@@ -327,7 +340,7 @@ class LightingController(private val app: Application) {
         if (s.debug) ble.subscribeNotifications()
     }
 
-    private fun colorPacket(rgb: Int) = Protocol.rgb(rgb shr 16 and 255, rgb shr 8 and 255, rgb and 255)
+    private fun colorPacket(rgb: Int) = settings.value.rgbOrder.encode(rgb)
 
     private suspend fun report(block: suspend () -> Unit) {
         try {

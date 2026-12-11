@@ -36,6 +36,7 @@ class BrightnessPopupActivity : ComponentActivity() {
                 onFinish = { model.lighting.setBrightness(it, final = true) },
                 onPower = { model.lighting.setPower(settings.requestedPower != true) },
                 onColor = model.lighting::setColor,
+                onWhiteTemperature = model.lighting::setWhiteTemperature,
                 message = message,
                 onDismissMessage = model.lighting::clearMessage,
                 onReconnect = model.lighting::connectAgain
@@ -63,6 +64,7 @@ internal fun BrightnessPopup(
     onFinish: (Int) -> Unit,
     onPower: () -> Unit,
     onColor: (Int) -> Unit,
+    onWhiteTemperature: (Int) -> Unit,
     message: String? = null,
     onDismissMessage: () -> Unit = {},
     onReconnect: (() -> Unit)? = null,
@@ -74,7 +76,7 @@ internal fun BrightnessPopup(
                 Modifier.widthIn(max = 480.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                BrightnessPanel(settings, percent, state, onChange, onFinish, onPower, onColor)
+                BrightnessPanel(settings, percent, state, onChange, onFinish, onPower, onColor, onWhiteTemperature)
                 if (settings.device != null && (state is BleState.Error || state == BleState.Disconnected)) {
                     onReconnect?.let { TextButton(onClick = it) { Text("Reconnect") } }
                 }

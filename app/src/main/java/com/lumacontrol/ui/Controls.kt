@@ -35,6 +35,10 @@ import kotlin.math.roundToInt
 
 fun rgbColor(rgb: Int) = Color(rgb or 0xFF000000.toInt())
 
+fun lightingColor(rgb: Int, warmPercent: Int?): Color =
+    if (warmPercent == null) rgbColor(rgb)
+    else lerp(Color(0xFFE1EEFF), Color(0xFFFFD6A1), warmPercent / 100f)
+
 @Composable
 fun LumaTheme(settings: Settings, content: @Composable () -> Unit) {
     val dark = when (settings.theme) {
@@ -42,7 +46,7 @@ fun LumaTheme(settings: Settings, content: @Composable () -> Unit) {
         ThemeMode.Dark -> true
         ThemeMode.Light -> false
     }
-    val color = rgbColor(settings.rgb)
+    val color = lightingColor(settings.rgb, settings.warmPercent)
     val scheme = if (dark) darkColorScheme(
         primary = lerp(color, Color.White, 0.38f),
         onPrimary = Color(0xFF151417),
@@ -206,9 +210,11 @@ fun LightHeader(name: String, state: BleState, power: Boolean?, action: () -> Un
 @Composable
 fun FavoriteColors(
     items: List<Favorite>,
-    selected: Int,
+    selected: Int?,
     enabled: Boolean = true,
     distribute: Boolean = false,
+    selectedWarmPercent: Int? = null,
+    onWhiteTemperature: (Int) -> Unit = {},
     onSelect: (Int) -> Unit
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -219,11 +225,11 @@ fun FavoriteColors(
         val rowModifier = if (fillsWidth) Modifier.fillMaxWidth() else Modifier.horizontalScroll(rememberScrollState())
         Row(rowModifier, horizontalArrangement = Arrangement.spacedBy(if (fillsWidth) 0.dp else spacing)) {
             items.forEach { favorite ->
-                val color = rgbColor(favorite.rgb)
-                val checked = favorite.rgb == selected
+                val color = lightingColor(favorite.rgb, favorite.warmPercent)
+                val checked = if (favorite.warmPercent != null) favorite.warmPercent == selectedWarmPercent else favorite.rgb == selected
                 val cell = if (fillsWidth) Modifier.weight(1f).height(48.dp) else Modifier.size(48.dp)
                 Box(cell.clip(CircleShape)
-                    .clickable(enabled = enabled, role = Role.Button) { onSelect(favorite.rgb) }
+                    .clickable(enabled = enabled, role = Role.Button) { if (favorite.warmPercent != null) onWhiteTemperature(favorite.warmPercent) else onSelect(favorite.rgb) }
                     .semantics { contentDescription = favorite.name; this.selected = checked },
                     contentAlignment = Alignment.Center) {
                     Box(Modifier.size(swatchSize).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
@@ -246,6 +252,7 @@ fun BrightnessPanel(
     onFinish: (Int) -> Unit,
     onPower: () -> Unit,
     onColor: (Int) -> Unit,
+    onWhiteTemperature: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val device = settings.device
@@ -261,10 +268,12 @@ fun BrightnessPanel(
                 style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         }
         BrightnessSlider(percent, onChange, onFinish, hapticEnabled = settings.haptic,
-            enabled = device != null, accent = rgbColor(settings.rgb))
+            enabled = device != null, accent = lightingColor(settings.rgb, settings.warmPercent))
         HorizontalDivider(Modifier.padding(top = 5.dp), color = theme.outlineVariant)
         Text("Favorite colors", style = MaterialTheme.typography.titleMedium)
-        FavoriteColors(settings.favorites, settings.rgb, device != null, distribute = true, onSelect = onColor)
+        FavoriteColors(settings.favorites, settings.rgb.takeIf { settings.warmPercent == null },
+            device != null, distribute = true, selectedWarmPercent = settings.warmPercent,
+            onWhiteTemperature = onWhiteTemperature, onSelect = onColor)
         Text(
             if (settings.powerValidated) "Color pending hardware verification"
             else "Power and color pending hardware verification",

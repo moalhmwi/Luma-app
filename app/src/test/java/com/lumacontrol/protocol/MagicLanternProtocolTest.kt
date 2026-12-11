@@ -60,5 +60,24 @@ class MagicLanternProtocolTest {
         }
     }
 
+    @Test
+    fun colorTemperatureUsesDedicatedWarmAndCoolChannels() {
+        for (warm in listOf(0, 40, 100)) {
+            assertArrayEquals(octets(0x7E, 6, 5, 2, warm, 100 - warm, 0xFF, 8, 0xEF),
+                MagicLanternProtocol.colorTemperature(warm))
+        }
+        assertThrows(IllegalArgumentException::class.java) { MagicLanternProtocol.colorTemperature(101) }
+    }
+
+    @Test
+    fun channelOrdersPermuteOnlyTheRgbPayload() {
+        val expected = listOf(listOf(1, 2, 3), listOf(1, 3, 2), listOf(2, 1, 3),
+            listOf(2, 3, 1), listOf(3, 1, 2), listOf(3, 2, 1))
+        for ((order, channels) in RgbOrder.entries.zip(expected)) {
+            assertArrayEquals(octets(0x7E, 7, 5, 3, channels[0], channels[1], channels[2], 0x10, 0xEF),
+                order.encode(0x010203))
+        }
+    }
+
     private fun octets(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
 }

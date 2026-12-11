@@ -8,6 +8,17 @@ enum class ProtocolProfile(val label: String, val onByte: Int) {
     Scheduler("Scheduler alternate power", 0xF0)
 }
 
+enum class RgbOrder(private val channels: List<Int>) {
+    RGB(listOf(0, 1, 2)), RBG(listOf(0, 2, 1)), GRB(listOf(1, 0, 2)),
+    GBR(listOf(1, 2, 0)), BRG(listOf(2, 0, 1)), BGR(listOf(2, 1, 0));
+
+    fun encode(rgb: Int): ByteArray {
+        require(rgb in 0..0xFFFFFF)
+        val values = listOf(rgb shr 16, rgb shr 8 and 255, rgb and 255)
+        return MagicLanternProtocol.rgb(values[channels[0]], values[channels[1]], values[channels[2]])
+    }
+}
+
 object MagicLanternProtocol {
     val service: UUID = uuid("fff0")
     val write: UUID = uuid("fff3")
@@ -22,6 +33,11 @@ object MagicLanternProtocol {
     fun rgb(red: Int, green: Int, blue: Int): ByteArray {
         require(listOf(red, green, blue).all { it in 0..255 })
         return frame(0x07, 0x05, 0x03, red, green, blue, 0x10)
+    }
+
+    fun colorTemperature(warmPercent: Int): ByteArray {
+        require(warmPercent in 0..100)
+        return frame(0x06, 0x05, 0x02, warmPercent, 100 - warmPercent, 0xFF, 0x08)
     }
 
     fun power(on: Boolean, profile: ProtocolProfile): ByteArray {

@@ -54,6 +54,10 @@ class MockBrightnessActivity : ComponentActivity() {
                 onFinish = ::submitBrightness,
                 onPower = ::togglePower,
                 onColor = ::submitColor,
+                onWhiteTemperature = { warm ->
+                    settings = settings.copy(warmPercent = warm)
+                    enqueue(MagicLanternProtocol.colorTemperature(warm))
+                },
                 message = message,
                 onDismissMessage = { message = null }
             ) {
@@ -80,7 +84,7 @@ class MockBrightnessActivity : ComponentActivity() {
     }
 
     private fun submitColor(rgb: Int) {
-        settings = settings.copy(rgb = rgb)
+        settings = settings.copy(rgb = rgb, warmPercent = null)
         enqueue(MagicLanternProtocol.rgb(rgb shr 16 and 255, rgb shr 8 and 255, rgb and 255))
     }
 

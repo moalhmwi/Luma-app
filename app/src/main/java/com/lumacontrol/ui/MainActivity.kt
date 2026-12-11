@@ -35,6 +35,7 @@ import com.lumacontrol.ble.Candidate
 import com.lumacontrol.data.*
 import com.lumacontrol.protocol.HexUtils
 import com.lumacontrol.protocol.ProtocolProfile
+import com.lumacontrol.protocol.RgbOrder
 import com.lumacontrol.service.RgbTileService
 import com.lumacontrol.viewmodel.LightingViewModel
 
@@ -186,13 +187,28 @@ private fun Dashboard(
     Panel {
         BrightnessPanel(settings, brightness, state, { controller.setBrightness(it) },
             { controller.setBrightness(it, final = true) }, { controller.setPower(settings.requestedPower != true) },
-            controller::setColor)
+            controller::setColor, controller::setWhiteTemperature)
         Text("Requested $brightness% · Last brightness submitted ${settings.submittedBrightness?.let { "$it%" } ?: "—"}",
             style = MaterialTheme.typography.bodySmall)
-        val submittedColor = settings.submittedRgb?.let { "#%06X".format(it) } ?: "—"
+        val submittedColor = settings.warmPercent?.let { "CCT ($it% warm)" }
+            ?: settings.submittedRgb?.let { "#%06X".format(it) } ?: "—"
         val submittedPower = settings.submittedPower?.let { if (it) "on" else "off" } ?: "—"
         Text("Last submitted: color $submittedColor · power $submittedPower",
             style = MaterialTheme.typography.bodySmall)
+    }
+    Panel {
+        Text("White temperature (CCT)", style = MaterialTheme.typography.titleMedium)
+        var warm by rememberSaveable(settings.warmPercent) { mutableIntStateOf(settings.warmPercent ?: 100) }
+        Text("$warm% warm")
+        Slider(warm.toFloat(), { warm = it.toInt() }, valueRange = 0f..100f)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { controller.setWhiteTemperature(warm) }, enabled = settings.device != null) {
+                Text("Apply white")
+            }
+            TextButton(onClick = { warm = 100; controller.setWhiteTemperature(100) }, enabled = settings.device != null) {
+                Text("Warm white")
+            }
+        }
     }
     Panel {
         Text("RGB color", style = MaterialTheme.typography.titleMedium)
@@ -209,7 +225,7 @@ private fun Dashboard(
         settings.presets.forEach { preset ->
             Row(Modifier.fillMaxWidth().clickable(enabled = settings.device != null) { controller.applyPreset(preset) }
                 .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = rgbColor(preset.rgb), shape = CircleShape, modifier = Modifier.size(20.dp)) {}
+                Surface(color = lightingColor(preset.rgb, preset.warmPercent), shape = CircleShape, modifier = Modifier.size(20.dp)) {}
                 Text(preset.name, Modifier.weight(1f).padding(start = 12.dp))
                 Text("${preset.brightness}%")
             }
@@ -294,6 +310,17 @@ private fun SettingsPage(
         Slider(settings.timeout.toFloat(), { controller.edit(Keys.timeout, it.toInt()) }, valueRange = 5f..25f, steps = 19)
         Text("BLE write interval · ${settings.interval} ms")
         Slider(settings.interval.toFloat(), { controller.edit(Keys.interval, it.toInt()) }, valueRange = 50f..150f, steps = 19)
+    }
+    Panel {
+        Text("RGB channel order", style = MaterialTheme.typography.titleMedium)
+        Text("Change this if pure red, green, and blue appear swapped. Then test the color again.",
+            style = MaterialTheme.typography.bodySmall)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RgbOrder.entries.forEach { order ->
+                FilterChip(settings.rgbOrder == order, { controller.edit(Keys.rgbOrder, order.name) },
+                    label = { Text(order.name) }, enabled = settings.device != null)
+            }
+        }
     }
     Panel {
         Text("Theme", style = MaterialTheme.typography.titleMedium)
