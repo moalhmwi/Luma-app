@@ -25,9 +25,9 @@ object MagicLanternProtocol {
     val notify: UUID = uuid("fff4")
     val cccd: UUID = uuid("2902")
 
-    fun brightness(percent: Int): ByteArray {
+    fun brightness(percent: Int, cct: Boolean = false): ByteArray {
         require(percent in 0..100)
-        return frame(0x04, 0x01, percent, 0x01, 0xFF, 0xFF, 0)
+        return frame(0x04, 0x01, percent, if (cct) 0x03 else 0x01, 0xFF, 0xFF, 0)
     }
 
     fun rgb(red: Int, green: Int, blue: Int): ByteArray {

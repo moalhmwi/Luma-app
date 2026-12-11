@@ -79,5 +79,14 @@ class MagicLanternProtocolTest {
         }
     }
 
+    @Test
+    fun brightnessTargetsCctWhileKeepingVerifiedRgbSelector() {
+        for (percent in 0..100) {
+            assertArrayEquals(octets(0x7E, 4, 1, percent, 3, 0xFF, 0xFF, 0, 0xEF),
+                MagicLanternProtocol.brightness(percent, cct = true))
+        }
+        assertThrows(IllegalArgumentException::class.java) { MagicLanternProtocol.brightness(101, cct = true) }
+    }
+
     private fun octets(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
 }

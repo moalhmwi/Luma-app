@@ -37,6 +37,7 @@ class LightingController(private val app: Application) {
     )
     private var latestBrightness: BrightnessIntent? = null
     private var lastBrightness: BrightnessIntent? = null
+    private var submittedCct: Boolean? = null
     private var gesture = 0L
     private var gestureBaseline: Int? = null
     private var deviceGeneration = 0L
@@ -154,6 +155,7 @@ class LightingController(private val app: Application) {
 
     private fun invalidate() {
         deviceGeneration++
+        submittedCct = null
         latestBrightness = null
         lastBrightness = null
         gestureBaseline = null
@@ -213,7 +215,7 @@ class LightingController(private val app: Application) {
             repository.forDevice(device.address, Keys.submittedPower, true)
             delay(s.interval.toLong())
         }
-        val submitted = ble.writeWhileCurrent(Protocol.brightness(pending.percent)) {
+        val submitted = ble.writeWhileCurrent(Protocol.brightness(pending.percent, submittedCct ?: (s.warmPercent != null))) {
             pending == latestBrightness && isCurrent(device, pending.generation)
         }
         if (submitted && isCurrent(device, pending.generation)) {
@@ -238,19 +240,29 @@ class LightingController(private val app: Application) {
 
     fun setColor(rgb: Int) {
         scope.launch { report { repository.color(rgb) } }
-        action { device, _ ->
+        action { device, generation ->
             ble.write(colorPacket(rgb))
+            requireCurrent(device, generation)
+            submittedCct = false
+            lastBrightness = null
             repository.submitRgb(device.address, rgb)
         }
     }
 
-    fun setWhiteTemperature(warm: Int) = action { device, _ ->
-        submitWhiteTemperature(device, warm)
+    fun setWhiteTemperature(warm: Int) = action { device, generation ->
+        submitWhiteTemperature(device, generation, warm, _brightnessDraft.value ?: settings.value.brightness)
     }
 
-    private suspend fun submitWhiteTemperature(device: Device, warm: Int) {
+    private suspend fun submitWhiteTemperature(device: Device, generation: Long, warm: Int, percent: Int) {
         ble.write(Protocol.colorTemperature(warm))
+        requireCurrent(device, generation)
+        submittedCct = true
+        lastBrightness = null
         repository.setWhiteTemperature(device.address, warm)
+        delay(settings.value.interval.toLong())
+        requireCurrent(device, generation)
+        ble.write(Protocol.brightness(percent, cct = true))
+        repository.forDevice(device.address, Keys.submittedBrightness, percent)
     }
 
     fun applyPreset(preset: LightingPreset) {
@@ -265,16 +277,18 @@ class LightingController(private val app: Application) {
         latestBrightness = null
         action { device, generation ->
             if (preset.warmPercent != null) {
-                submitWhiteTemperature(device, preset.warmPercent)
+                submitWhiteTemperature(device, generation, preset.warmPercent, preset.brightness)
             } else {
                 ble.write(colorPacket(preset.rgb))
+                requireCurrent(device, generation)
+                submittedCct = false
+                lastBrightness = null
                 repository.submitRgb(device.address, preset.rgb)
+                delay(settings.value.interval.toLong())
+                requireCurrent(device, generation)
+                ble.write(Protocol.brightness(preset.brightness))
+                repository.forDevice(device.address, Keys.submittedBrightness, preset.brightness)
             }
-            delay(settings.value.interval.toLong())
-            requireCurrent(device, generation)
-            ble.write(Protocol.brightness(preset.brightness))
-            lastBrightness = null
-            repository.forDevice(device.address, Keys.submittedBrightness, preset.brightness)
         }
     }
 

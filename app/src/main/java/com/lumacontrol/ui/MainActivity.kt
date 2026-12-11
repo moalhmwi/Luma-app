@@ -197,20 +197,6 @@ private fun Dashboard(
             style = MaterialTheme.typography.bodySmall)
     }
     Panel {
-        Text("White temperature (CCT)", style = MaterialTheme.typography.titleMedium)
-        var warm by rememberSaveable(settings.warmPercent) { mutableIntStateOf(settings.warmPercent ?: 100) }
-        Text("$warm% warm")
-        Slider(warm.toFloat(), { warm = it.toInt() }, valueRange = 0f..100f)
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { controller.setWhiteTemperature(warm) }, enabled = settings.device != null) {
-                Text("Apply white")
-            }
-            TextButton(onClick = { warm = 100; controller.setWhiteTemperature(100) }, enabled = settings.device != null) {
-                Text("Warm white")
-            }
-        }
-    }
-    Panel {
         Text("RGB color", style = MaterialTheme.typography.titleMedium)
         ColorPicker(settings.rgb, settings.device != null, controller::setColor)
         TextButton(onClick = controller::saveFavorite) { Text("Save as favorite") }

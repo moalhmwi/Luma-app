@@ -48,6 +48,6 @@ The official developer.android.com pages were blocked by the cloud network durin
 
 ## White temperature and RGB order
 
-**White temperature (CCT)** sends `7E 06 05 02 WW CC FF 08 EF`, with warm and cool percentages totaling 100. Full warm white is `7E 06 05 02 64 00 FF 08 EF`. This frame matches both the MELK BLE Controller and LED_UNION source. The target unit still needs a physical test. The verified brightness frame remains the same in RGB and CCT.
+**White temperature (CCT)** sends `7E 06 05 02 WW CC FF 08 EF`, with warm and cool percentages totaling 100. Full warm white is `7E 06 05 02 64 00 FF 08 EF`. This frame matches both the MELK BLE Controller and LED_UNION source. The target unit still needs a physical test. RGB keeps the verified brightness selector `01`. CCT brightness uses selector `03` in the same frame (`7E 04 01 BB 03 FF FF 00 EF`), per the LED_UNION protocol documentation. The app also reapplies CCT brightness after selecting white temperature. This selector still needs physical validation on the target light.
 
 The default Red, Green, and Blue favorites send pure primary colors. For controllers whose physical RGB channels are swapped, Settings offers all six channel orders. This changes the RGB payload only.

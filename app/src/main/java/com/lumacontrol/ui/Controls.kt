@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.lumacontrol.R
 import com.lumacontrol.ble.BleState
 import com.lumacontrol.data.Favorite
+import com.lumacontrol.data.defaultFavorites
 import com.lumacontrol.data.Settings
 import com.lumacontrol.data.ThemeMode
 import kotlin.math.abs
@@ -271,9 +273,24 @@ fun BrightnessPanel(
             enabled = device != null, accent = lightingColor(settings.rgb, settings.warmPercent))
         HorizontalDivider(Modifier.padding(top = 5.dp), color = theme.outlineVariant)
         Text("Favorite colors", style = MaterialTheme.typography.titleMedium)
-        FavoriteColors(settings.favorites, settings.rgb.takeIf { settings.warmPercent == null },
+        val favorites = if (settings.favorites.any { it.warmPercent == 100 }) settings.favorites
+            else listOf(defaultFavorites.first { it.warmPercent == 100 }) + settings.favorites
+        FavoriteColors(favorites, settings.rgb.takeIf { settings.warmPercent == null },
             device != null, distribute = true, selectedWarmPercent = settings.warmPercent,
             onWhiteTemperature = onWhiteTemperature, onSelect = onColor)
+        val selectedWarm = settings.warmPercent
+        if (selectedWarm != null) {
+            var warm by rememberSaveable(selectedWarm) { mutableIntStateOf(selectedWarm) }
+            Text("White temperature · $warm% warm", style = MaterialTheme.typography.bodyMedium)
+            Slider(
+                value = warm.toFloat(),
+                onValueChange = { warm = it.roundToInt() },
+                onValueChangeFinished = { if (warm != selectedWarm) onWhiteTemperature(warm) },
+                enabled = device != null,
+                valueRange = 0f..100f,
+                modifier = Modifier.semantics { contentDescription = "White temperature" }
+            )
+        }
         Text(
             if (settings.powerValidated) "Color pending hardware verification"
             else "Power and color pending hardware verification",
